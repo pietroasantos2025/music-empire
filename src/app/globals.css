@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@theme {
+  --color-fundo: #07060c;
+  --color-painel: #100e1b;
+  --color-borda: #262238;
+  --color-suave: #9d98b8;
+  --color-roxo: #a855f7;
+  --color-azul: #22d3ee;
+  --font-sans: "Sora Variable", system-ui, sans-serif;
+}
+body { background: var(--color-fundo); color: #f4f2ff; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--color-azul); outline-offset: 2px; }
+.barra { transform-origin: bottom; animation: subir .7s ease-out both; }
+@keyframes subir { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
