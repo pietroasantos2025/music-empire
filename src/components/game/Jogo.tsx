@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CalendarPlus, Hammer, Mic2, Music, Settings, Ticket } from "lucide-react";
-import { ARTISTAS, CUSTO_EXPANSAO, agir, custoEstudio, missoes, novoJogo, type Acao, type Jogo as Estado } from "@/game/jogo";
+import { ARTISTAS, CUSTO_EXPANSAO, VALOR_FREELA, agir, custoEstudio, emCrise, limiteFreela, missoes, podeFreelar, salarioDoDia, novoJogo, type Acao, type Jogo as Estado } from "@/game/jogo";
 import { Mundo, type Painel } from "./Mundo";
 
 const CHAVE = "music-empire-v1";
@@ -79,7 +79,15 @@ export function Jogo() {
         ))}
         <button aria-label="Avançar um dia" title="Avançar um dia" onClick={() => fazer({ tipo: "dia" })} className="botao botao-dia size-14"><CalendarPlus /></button>
       </nav>
-      {aviso && <p role="status" className="painel entra absolute left-1/2 top-24 w-max max-w-[90vw] -translate-x-1/2 text-sm">{aviso}</p>}
+      {(emCrise(jogo) || podeFreelar(jogo)) && (
+        <div className={`painel entra absolute left-3 top-24 w-52 space-y-2 text-xs ${emCrise(jogo) ? "!border-red-400" : "!border-amber-300"}`}>
+          <p className="font-bold">{emCrise(jogo) ? "Modo de crise" : "Caixa baixo"}</p>
+          {emCrise(jogo) && <p>Salários pela metade e sem quebra de equipamentos.</p>}
+          <button onClick={() => fazer({ tipo: "freela" })} className="botao botao-dia w-full p-2">Trabalho de estúdio +${VALOR_FREELA} (1 dia)</button>
+          {meus.length > 0 && <button onClick={() => setPainel("artistas")} className="botao w-full p-2">Demitir artistas</button>}
+        </div>
+      )}
+      {aviso && <p role="status" className="painel entra absolute left-1/2 top-60 z-10 w-max max-w-[90vw] -translate-x-1/2 text-sm">{aviso}</p>}
 
       {painel && (
         <section role="dialog" aria-label={titulos[painel]} className="painel entra absolute inset-x-3 bottom-24 max-h-[55dvh] space-y-3 overflow-y-auto text-sm sm:left-auto sm:right-16 sm:top-32 sm:w-80 sm:max-h-none">
@@ -87,8 +95,12 @@ export function Jogo() {
 
           {painel === "artistas" && ARTISTAS.map((a) => (
             <div key={a.id} className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-              <span><b style={{ color: a.cor }}>{a.nome}</b><br />{a.genero}, talento {a.talento}, {a.jeito.toLowerCase()}<br />Salário ${a.salario}/dia</span>
-              {jogo.contratados.includes(a.id) ? <span>Contratado</span> : <button onClick={() => fazer({ tipo: "contratar", id: a.id })} className="botao p-2">${a.custo}</button>}
+              <span><b style={{ color: a.cor }}>{a.nome}</b><br />{a.genero}, talento {a.talento}, {a.jeito.toLowerCase()}<br />Salário ${emCrise(jogo) ? `${a.salario / 2} (crise)` : a.salario}/dia</span>
+              {jogo.contratados.includes(a.id) ? (
+                <details className="text-right"><summary className="cursor-pointer rounded-lg bg-red-700 px-3 py-2">Demitir</summary>
+                  <button onClick={() => fazer({ tipo: "demitir", id: a.id })} className="botao mt-2 p-2">Confirmar</button>
+                </details>
+              ) : <button onClick={() => fazer({ tipo: "contratar", id: a.id })} className="botao p-2">${a.custo}</button>}
             </div>
           ))}
 
@@ -129,7 +141,9 @@ export function Jogo() {
 
           {painel === "escritorio" && (
             <>
-              <p>{meus.length} artistas, salários de ${meus.reduce((s, a) => s + a.salario, 0)} por dia.</p>
+              <p>{meus.length} artistas, salários de ${salarioDoDia(jogo)} por dia.</p>
+              <button disabled={!podeFreelar(jogo)} onClick={() => fazer({ tipo: "freela" })} className="botao w-full p-2">Trabalho de estúdio +${VALOR_FREELA} (1 dia)</button>
+              {!podeFreelar(jogo) && <p>Liberado com menos de ${limiteFreela(jogo)}.</p>}
               <ul>{missoes(jogo).map((m) => <li key={m.texto}>{m.feita ? "✓" : "○"} {m.texto}</li>)}</ul>
             </>
           )}

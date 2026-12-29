@@ -15,17 +15,34 @@ export const novoJogo = (gravadora: string): Jogo => ({ gravadora, dinheiro: 250
 export type Acao =
   | { tipo: "contratar" | "produzir" | "show"; id: string; cuidado?: boolean }
   | { tipo: "lancar"; indice: number }
-  | { tipo: "melhorar" | "expandir" | "dia" };
+  | { tipo: "demitir"; id: string }
+  | { tipo: "melhorar" | "expandir" | "dia" | "freela" };
 
 export const custoEstudio = (j: Jogo) => j.estudio * 7000;
 export const CUSTO_EXPANSAO = 20000;
+export const VALOR_FREELA = 900;
+export const emCrise = (j: Jogo) => j.dinheiro < 0;
+export const salarioDoDia = (j: Jogo) => {
+  const total = j.contratados.reduce((s, id) => s + (ARTISTAS.find((x) => x.id === id)?.salario ?? 0), 0);
+  return emCrise(j) ? Math.round(total / 2) : total;
+};
+// Sem artistas, o trabalho vai até dar para contratar o mais barato; senão a partida travaria.
+export const limiteFreela = (j: Jogo) => (j.contratados.length ? 1000 : Math.min(...ARTISTAS.map((a) => a.custo)));
+export const podeFreelar = (j: Jogo) => j.dinheiro < limiteFreela(j);
 const sorte = (n: number) => Math.floor(Math.random() * n);
 const TITULOS = ["Céu de Vidro", "Meia-Noite", "Sinal Aberto", "Maré Alta", "Faísca", "Outro Lugar", "Neon", "Raiz"];
 
 export function agir(j: Jogo, a: Acao): { jogo: Jogo; aviso: string } {
   const falha = (aviso: string) => ({ jogo: j, aviso });
-  if (a.tipo === "dia") {
-    const salarios = j.contratados.reduce((s, id) => s + ARTISTAS.find((x) => x.id === id)!.salario, 0);
+  if (a.tipo === "demitir") {
+    if (!j.contratados.includes(a.id)) return falha("Esse artista não está na gravadora.");
+    return { jogo: { ...j, contratados: j.contratados.filter((x) => x !== a.id) }, aviso: `${ARTISTAS.find((x) => x.id === a.id)?.nome} saiu da gravadora, sem multa.` };
+  }
+  if (a.tipo === "dia" || a.tipo === "freela") {
+    if (a.tipo === "freela" && !podeFreelar(j)) return falha(`Trabalho de estúdio disponível só com menos de $${limiteFreela(j)}.`);
+    const freela = a.tipo === "freela" ? VALOR_FREELA : 0;
+    const crise = emCrise(j);
+    const salarios = salarioDoDia(j);
     const lancadas = j.musicas.filter((m) => m.lancada);
     const renda = Math.round(lancadas.reduce((s, m) => s + (m.qualidade * 6) / (1 + m.dias / 6), 0));
     const eventos = [
@@ -34,12 +51,14 @@ export function agir(j: Jogo, a: Acao): { jogo: Jogo; aviso: string } {
       { txt: "Um equipamento queimou.", fas: 0, din: -600, rep: 0 },
       { txt: "A imprensa elogiou a gravadora.", fas: 40, din: 0, rep: 3 },
     ];
-    const e = eventos[sorte(eventos.length)];
-    const dinheiro = j.dinheiro + renda - salarios + e.din;
+    const sorteado = eventos[sorte(eventos.length)];
+    // Em crise não há quebra de equipamento.
+    const e = crise && sorteado.din < 0 ? eventos[0] : sorteado;
+    const dinheiro = j.dinheiro + freela + renda - salarios + e.din;
     const divida = dinheiro < 0;
     return {
       jogo: { ...j, dia: j.dia + 1, dinheiro, fas: j.fas + e.fas, reputacao: Math.max(0, Math.min(100, j.reputacao + e.rep - (divida ? 3 : 0))), cansados: [], musicas: j.musicas.map((m) => (m.lancada ? { ...m, dias: m.dias + 1 } : m)) },
-      aviso: `${e.txt} Renda $${renda}, salários $${salarios}.${divida ? " No vermelho, a reputação caiu." : ""}`,
+      aviso: `${freela ? `Trabalho de estúdio: +$${freela}. ` : ""}${e.txt} Renda $${renda}, salários $${salarios}.${divida ? " No vermelho, a reputação caiu." : ""}`,
     };
   }
   if (a.tipo === "melhorar" || a.tipo === "expandir") {
