@@ -13,3 +13,12 @@ body { background: var(--color-fundo); color: #f4f2ff; -webkit-font-smoothing: a
 .barra { transform-origin: bottom; animation: subir .7s ease-out both; }
 @keyframes subir { from { transform: scaleY(0); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+body { background: radial-gradient(circle at 50% 40%, #2b1d5c, #07060c 70%) fixed; overflow: hidden; }
+.painel { border: 1px solid #ffffff22; border-radius: 1rem; background: #151027ee; padding: 1rem; box-shadow: 0 16px 40px #0008; }
+.pilula { border-radius: 999px; background: #151027dd; padding: .35rem .8rem; box-shadow: 0 4px 12px #0006; width: fit-content; }
+.botao { display: grid; place-items: center; border-radius: .8rem; background: linear-gradient(#8b5cf6, #6d28d9); box-shadow: 0 4px 0 #3b0f87; cursor: pointer; transition: transform .15s; }
+.botao:hover { transform: translateY(-2px); } .botao:active { transform: translateY(2px); box-shadow: 0 1px 0 #3b0f87; } .botao:disabled { opacity: .5; }
+.botao-dia { background: linear-gradient(#22d3ee, #0e7490); }
+.alvo { cursor: pointer; transition: filter .2s; } .alvo:hover, .alvo:focus-visible { filter: brightness(1.35) drop-shadow(0 0 8px #22d3ee); }
+.respira { animation: respira 1.8s ease-in-out infinite; } @keyframes respira { 50% { transform: translateY(-3px); } }
+.entra { animation: entra .25s ease-out; } @keyframes entra { from { opacity: 0; scale: .95; } }
