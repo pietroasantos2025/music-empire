@@ -22,10 +22,13 @@ export const custoEstudio = (j: Jogo) => j.estudio * 7000;
 export const CUSTO_EXPANSAO = 20000;
 export const VALOR_FREELA = 900;
 export const emCrise = (j: Jogo) => j.dinheiro < 0;
-export const salarioDoDia = (j: Jogo) => {
-  const total = j.contratados.reduce((s, id) => s + (ARTISTAS.find((x) => x.id === id)?.salario ?? 0), 0);
-  return emCrise(j) ? Math.round(total / 2) : total;
-};
+export const folha = (j: Jogo) => j.contratados.reduce((s, id) => s + (ARTISTAS.find((x) => x.id === id)?.salario ?? 0), 0);
+export const salarioDoDia = (j: Jogo) => (emCrise(j) ? Math.round(folha(j) / 2) : folha(j));
+export const rendaMusicas = (j: Jogo) => Math.round(j.musicas.filter((m) => m.lancada).reduce((s, m) => s + (m.qualidade * 6) / (1 + m.dias / 6), 0));
+// Dia de trabalho de estúdio: meia folha e sem quebras, para o saldo sempre subir.
+export const ganhoFreela = (j: Jogo) => VALOR_FREELA + rendaMusicas(j) - Math.round(folha(j) / 2);
+// A folha trava a recuperação quando um dia normal perde mais do que um trabalho rende.
+export const folhaTrava = (j: Jogo) => folha(j) - rendaMusicas(j) > ganhoFreela(j);
 // Sem artistas, o trabalho vai até dar para contratar o mais barato; senão a partida travaria.
 export const limiteFreela = (j: Jogo) => (j.contratados.length ? 1000 : Math.min(...ARTISTAS.map((a) => a.custo)));
 export const podeFreelar = (j: Jogo) => j.dinheiro < limiteFreela(j);
@@ -42,9 +45,9 @@ export function agir(j: Jogo, a: Acao): { jogo: Jogo; aviso: string } {
     if (a.tipo === "freela" && !podeFreelar(j)) return falha(`Trabalho de estúdio disponível só com menos de $${limiteFreela(j)}.`);
     const freela = a.tipo === "freela" ? VALOR_FREELA : 0;
     const crise = emCrise(j);
-    const salarios = salarioDoDia(j);
+    const salarios = freela ? Math.round(folha(j) / 2) : salarioDoDia(j);
     const lancadas = j.musicas.filter((m) => m.lancada);
-    const renda = Math.round(lancadas.reduce((s, m) => s + (m.qualidade * 6) / (1 + m.dias / 6), 0));
+    const renda = rendaMusicas(j);
     const eventos = [
       { txt: "Dia calmo na gravadora.", fas: 0, din: 0, rep: 0 },
       { txt: "Uma música viralizou!", fas: lancadas.length * 150, din: 0, rep: lancadas.length ? 2 : 0 },
@@ -52,10 +55,10 @@ export function agir(j: Jogo, a: Acao): { jogo: Jogo; aviso: string } {
       { txt: "A imprensa elogiou a gravadora.", fas: 40, din: 0, rep: 3 },
     ];
     const sorteado = eventos[sorte(eventos.length)];
-    // Em crise não há quebra de equipamento.
-    const e = crise && sorteado.din < 0 ? eventos[0] : sorteado;
+    // Em crise ou em trabalho de estúdio não há quebra de equipamento.
+    const e = (crise || freela) && sorteado.din < 0 ? eventos[0] : sorteado;
     const dinheiro = j.dinheiro + freela + renda - salarios + e.din;
-    const divida = dinheiro < 0;
+    const divida = !freela && dinheiro < 0; // trabalho de estúdio não custa reputação
     return {
       jogo: { ...j, dia: j.dia + 1, dinheiro, fas: j.fas + e.fas, reputacao: Math.max(0, Math.min(100, j.reputacao + e.rep - (divida ? 3 : 0))), cansados: [], musicas: j.musicas.map((m) => (m.lancada ? { ...m, dias: m.dias + 1 } : m)) },
       aviso: `${freela ? `Trabalho de estúdio: +$${freela}. ` : ""}${e.txt} Renda $${renda}, salários $${salarios}.${divida ? " No vermelho, a reputação caiu." : ""}`,

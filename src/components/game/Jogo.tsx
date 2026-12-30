@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CalendarPlus, Hammer, Mic2, Music, Settings, Ticket } from "lucide-react";
-import { ARTISTAS, CUSTO_EXPANSAO, VALOR_FREELA, agir, custoEstudio, emCrise, limiteFreela, missoes, podeFreelar, salarioDoDia, novoJogo, type Acao, type Jogo as Estado } from "@/game/jogo";
+import { ARTISTAS, CUSTO_EXPANSAO, VALOR_FREELA, agir, custoEstudio, emCrise, folha, folhaTrava, ganhoFreela, limiteFreela, rendaMusicas, missoes, podeFreelar, salarioDoDia, novoJogo, type Acao, type Jogo as Estado } from "@/game/jogo";
 import { Mundo, type Painel } from "./Mundo";
 
 const CHAVE = "music-empire-v1";
@@ -80,11 +80,25 @@ export function Jogo() {
         <button aria-label="Avançar um dia" title="Avançar um dia" onClick={() => fazer({ tipo: "dia" })} className="botao botao-dia size-14"><CalendarPlus /></button>
       </nav>
       {(emCrise(jogo) || podeFreelar(jogo)) && (
-        <div className={`painel entra absolute left-3 top-24 w-52 space-y-2 text-xs ${emCrise(jogo) ? "!border-red-400" : "!border-amber-300"}`}>
+        <div className={`painel entra absolute left-3 top-24 max-h-[48dvh] w-60 space-y-2 overflow-y-auto text-xs ${emCrise(jogo) ? "!border-red-400" : "!border-amber-300"}`}>
           <p className="font-bold">{emCrise(jogo) ? "Modo de crise" : "Caixa baixo"}</p>
           {emCrise(jogo) && <p>Salários pela metade e sem quebra de equipamentos.</p>}
           <button onClick={() => fazer({ tipo: "freela" })} className="botao botao-dia w-full p-2">Trabalho de estúdio +${VALOR_FREELA} (1 dia)</button>
-          {meus.length > 0 && <button onClick={() => setPainel("artistas")} className="botao w-full p-2">Demitir artistas</button>}
+          <p>Cada trabalho soma ${ganhoFreela(jogo)} ao saldo, sem tirar reputação.</p>
+          {folhaTrava(jogo) && (
+            <p role="alert" className="font-bold text-amber-300">A folha salarial está impedindo a recuperação: fora da crise, um dia normal perde ${folha(jogo) - rendaMusicas(jogo)}, mais do que um trabalho rende. Demita artistas.</p>
+          )}
+          {meus.length > 0 && (
+            <details key={String(folhaTrava(jogo))} open={folhaTrava(jogo)}>
+              <summary className="cursor-pointer font-bold">Economia por demissão</summary>
+              <ul className="mt-1 space-y-1">
+                {[...meus].sort((a, b) => b.salario - a.salario).map((a) => (
+                  <li key={a.id}>{a.nome}: ${a.salario}/dia (${a.salario / 2} em crise ou trabalho)</li>
+                ))}
+              </ul>
+              <button onClick={() => setPainel("artistas")} className="botao mt-2 w-full p-2">Demitir artistas</button>
+            </details>
+          )}
         </div>
       )}
       {aviso && <p role="status" className="painel entra absolute left-1/2 top-60 z-10 w-max max-w-[90vw] -translate-x-1/2 text-sm">{aviso}</p>}
@@ -95,7 +109,7 @@ export function Jogo() {
 
           {painel === "artistas" && ARTISTAS.map((a) => (
             <div key={a.id} className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-              <span><b style={{ color: a.cor }}>{a.nome}</b><br />{a.genero}, talento {a.talento}, {a.jeito.toLowerCase()}<br />Salário ${emCrise(jogo) ? `${a.salario / 2} (crise)` : a.salario}/dia</span>
+              <span><b style={{ color: a.cor }}>{a.nome}</b><br />{a.genero}, talento {a.talento}, {a.jeito.toLowerCase()}<br />Salário ${emCrise(jogo) ? `${a.salario / 2} (crise)` : a.salario}/dia{jogo.contratados.includes(a.id) && <><br />Demitir economiza ${emCrise(jogo) ? a.salario / 2 : a.salario}/dia</>}</span>
               {jogo.contratados.includes(a.id) ? (
                 <details className="text-right"><summary className="cursor-pointer rounded-lg bg-red-700 px-3 py-2">Demitir</summary>
                   <button onClick={() => fazer({ tipo: "demitir", id: a.id })} className="botao mt-2 p-2">Confirmar</button>
